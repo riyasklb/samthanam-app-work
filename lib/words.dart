@@ -9,6 +9,8 @@ class Words {
   String get code => ml ? 'ml' : 'en';
   String _(String malayalam, String english) => ml ? malayalam : english;
 
+  String get appName => _('നേർവഴി', 'Nervazhi');
+
   // 1. Tell it
   String get ask => _('എന്താണ് തർക്കം?', 'What’s the dispute?');
   String get askMore => _(
@@ -130,7 +132,7 @@ class Words {
     'നമ്മുടെ തർക്കം ഇങ്ങനെ തീർക്കാമെന്ന് തോന്നുന്നു. നിങ്ങൾക്ക് എന്ത് തോന്നുന്നു?',
     'I think we could settle our dispute like this. What do you think?',
   );
-  String get fileName => _('Samadhanam pariharam', 'Samadhanam settlement');
+  String get fileName => _('Nervazhi pariharam', 'Nervazhi settlement');
 
   /// Kerala first. The names on the left are the ones the service expects.
   static const states = {

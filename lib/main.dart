@@ -11,5 +11,5 @@ Future<void> main() async {
     mediator: LejitMediator(),
     listener: PhoneListener(),
   );
-  runApp(SamadhanamApp(model: model));
+  runApp(NervazhiApp(model: model));
 }

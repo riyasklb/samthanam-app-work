@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The colours of Samadhanam. Three of them carry meaning: blue is the person
+/// The colours of Nervazhi. Three of them carry meaning: blue is the person
 /// holding the phone, amber is the other person, green is what they share.
 abstract final class Tones {
   static const ground = Color(0xFFF3F7F8);

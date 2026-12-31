@@ -5,8 +5,8 @@ import 'app_model.dart';
 import 'screens/home_screen.dart';
 import 'theme.dart';
 
-class SamadhanamApp extends StatelessWidget {
-  const SamadhanamApp({super.key, required this.model});
+class NervazhiApp extends StatelessWidget {
+  const NervazhiApp({super.key, required this.model});
 
   final AppModel model;
 
@@ -14,7 +14,7 @@ class SamadhanamApp extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: model,
     builder: (context, _) => MaterialApp(
-      title: 'Samadhanam',
+      title: 'Nervazhi',
       debugShowCheckedModeBanner: false,
       locale: Locale(model.words.code, 'IN'),
       supportedLocales: const [Locale('ml', 'IN'), Locale('en', 'IN')],

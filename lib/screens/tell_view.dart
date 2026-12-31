@@ -116,15 +116,30 @@ class _TellViewState extends State<TellView> {
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: onLast == null
-                  ? const SizedBox()
-                  : WaterButton(
-                      label: w.last,
-                      icon: Icons.history_rounded,
-                      onPressed: onLast,
-                    ),
+              // Shrinks rather than cut the name on a small phone.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  w.appName,
+                  style: text.titleMedium!.copyWith(
+                    fontSize: 24,
+                    color: Tones.onWater,
+                  ),
+                ),
+              ),
             ),
           ),
+          if (onLast != null)
+            IconButton(
+              tooltip: w.last,
+              onPressed: onLast,
+              style: IconButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: Tones.onWater,
+                backgroundColor: const Color(0x99103F32),
+              ),
+              icon: const Icon(Icons.history_rounded),
+            ),
           const SizedBox(width: 8),
           _Language(malayalam: w.ml, onChanged: widget.onLanguage),
         ],

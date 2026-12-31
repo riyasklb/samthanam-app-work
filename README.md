@@ -1,4 +1,7 @@
-# Samadhanam · സമാധാനം
+# Nervazhi · നേർവഴി
+
+(Called Samadhanam until 31 December 2026. The app ID is `com.lejit.nervazhi`.
+Only the Dart package name still uses the old name.)
 
 Tell an AI about a dispute and get a fair way to settle it. There is no human
 mediator. Malayalam first, with English one tap away.

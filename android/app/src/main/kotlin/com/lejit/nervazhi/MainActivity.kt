@@ -1,4 +1,4 @@
-package com.lejit.samadhanam
+package com.lejit.nervazhi
 
 import android.os.Build
 import android.view.WindowManager
