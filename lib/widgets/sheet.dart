@@ -16,6 +16,7 @@ class WaterSheet extends StatelessWidget {
     required this.bottom,
     required this.waterHeight,
     this.colour = Tones.ground,
+    this.keepTopBar = false,
   });
 
   static const maxWidth = 560.0;
@@ -27,6 +28,9 @@ class WaterSheet extends StatelessWidget {
   final double waterHeight;
   final Color colour;
 
+  /// Keeps the way back in reach on a long page.
+  final bool keepTopBar;
+
   @override
   Widget build(BuildContext context) => Center(
     child: ConstrainedBox(
@@ -34,7 +38,34 @@ class WaterSheet extends StatelessWidget {
       child: Column(
         children: [
           // The page scrolls below the clock and the camera, never behind them.
-          SizedBox(height: MediaQuery.paddingOf(context).top),
+          if (keepTopBar)
+            // Clear water at rest. Once the page moves under it, it turns as
+            // dark as the water behind the title, so no edge shows.
+            ListenableBuilder(
+              listenable: controller,
+              builder: (context, bar) {
+                // On a tablet its sides would show, as below.
+                if (MediaQuery.sizeOf(context).width > maxWidth) return bar!;
+                final moved = controller.hasClients
+                    ? controller.offset
+                    : controller.initialScrollOffset;
+                return ColoredBox(
+                  color: const Color(
+                    0xFF124537,
+                  ).withValues(alpha: (moved / 90).clamp(0, 0.92)),
+                  child: bar,
+                );
+              },
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+                  child: topBar,
+                ),
+              ),
+            )
+          else
+            SizedBox(height: MediaQuery.paddingOf(context).top),
           Expanded(
             child: LayoutBuilder(
               builder: (context, space) => SingleChildScrollView(
@@ -52,7 +83,7 @@ class WaterSheet extends StatelessWidget {
                         children: [
                           Padding(
                             padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                            child: topBar,
+                            child: keepTopBar ? null : topBar,
                           ),
                           // The ripples dim behind the words.
                           DecoratedBox(
@@ -111,7 +142,7 @@ class WaterSheet extends StatelessWidget {
 
   /// The part of the water that is below the clock.
   double _water(BuildContext context) =>
-      waterHeight - MediaQuery.paddingOf(context).top;
+      waterHeight - MediaQuery.paddingOf(context).top - (keepTopBar ? 66 : 0);
 
   static const _corner = 34.0;
 }
@@ -185,22 +216,31 @@ class WaterButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.hint,
   });
 
   final String label;
   final VoidCallback onPressed;
   final IconData? icon;
 
+  /// Read aloud after the label, when the label alone doesn't say what it does.
+  final String? hint;
+
   @override
   Widget build(BuildContext context) {
     final icon = this.icon;
-    return TextButton(
+    final button = TextButton(
       style: TextButton.styleFrom(
         foregroundColor: Tones.onWater,
         backgroundColor: const Color(0x99103F32),
         shape: const StadiumBorder(),
         minimumSize: const Size(48, 48),
-        padding: EdgeInsets.fromLTRB(icon == null ? 20 : 12, 6, 20, 6),
+        padding: EdgeInsets.fromLTRB(
+          icon == null ? 20 : 12,
+          6,
+          hint == null ? 20 : 10,
+          6,
+        ),
       ),
       onPressed: onPressed,
       child: Row(
@@ -210,8 +250,10 @@ class WaterButton extends StatelessWidget {
           Flexible(
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
+          if (hint != null) const Icon(Icons.expand_more_rounded, size: 22),
         ],
       ),
     );
+    return hint == null ? button : Semantics(hint: hint, child: button);
   }
 }

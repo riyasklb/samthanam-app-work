@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:samadhanam/data/clarity.dart';
 import 'package:samadhanam/data/example.dart';
+import 'package:samadhanam/data/help.dart';
+import 'package:samadhanam/data/lawyers.dart';
+import 'package:samadhanam/data/lejit_help.dart';
+import 'package:samadhanam/data/lejit_lawyers.dart';
 import 'package:samadhanam/data/lejit_mediator.dart';
 import 'package:samadhanam/data/loudness.dart';
 import 'package:samadhanam/data/mediator.dart';
@@ -153,5 +157,132 @@ void main() {
       expect(l((quiet + loud) / 2), 0.5);
       expect(l(double.nan), 0.0);
     }
+  });
+
+  Map<String, dynamic> firm(
+    String id,
+    Object? name, {
+    Object? areas,
+    Object? years,
+    Object? city,
+  }) => {
+    '_id': id,
+    'createdByUsername': 'user@example.com',
+    'listingCity': city,
+    'lawFirmDetails': {
+      'lawFirmName': name,
+      'specialization': areas,
+      'yearsOfExperience': years,
+    },
+  };
+
+  test('a lawyer is shown only with what they have given', () {
+    final lawyers = readLawyers({
+      'data': [
+        firm('1', 'ADV. ANITHA M.', areas: ['Civil lawyer, N/A'], years: '12'),
+        firm('2', 'Biju', years: 'N/A', city: 'Kottayam '),
+        firm('3', '98470 12345'), // A phone number for a name.
+        firm('4', null), // Only an email address.
+        firm('5', 'Mini', years: '0'),
+      ],
+    });
+    expect(lawyers.map((l) => l.name).toList(), [
+      'Adv. Anitha M.',
+      'Biju',
+      'Mini',
+    ]);
+    expect(lawyers[0].areas, ['Civil lawyer']);
+    expect(lawyers[0].years, 12);
+    expect(lawyers[1].years, null);
+    expect(lawyers[1].city, 'Kottayam');
+    expect(lawyers[2].years, null);
+  });
+
+  test('nobody is listed twice', () {
+    final list = readList(
+      fitting: {
+        'data': [firm('1', 'Anitha')],
+      },
+      nearby: {
+        'data': [firm('1', 'Anitha'), firm('2', 'Biju')],
+        'near': {'found': true, 'radiusKm': 100},
+        'pagination': {'total': 30, 'page': 1, 'pages': 3},
+      },
+    );
+    expect(list.handleThis.map((l) => l.id).toList(), ['1']);
+    expect(list.others.map((l) => l.id).toList(), ['2']);
+    expect((list.total, list.withinKm, list.hasMore), (30, 100, true));
+  });
+
+  test('a pincode that is not there is said plainly', () {
+    expect(
+      () => readList(
+        fitting: null,
+        nearby: {
+          'near': {'found': false},
+        },
+      ),
+      throwsA(isA<LawyerException>()),
+    );
+  });
+
+  test('the place survives being saved', () {
+    expect(districts.length, 14);
+    expect(districts.values.every(Place.isPincode), true);
+    expect(Place.decode('Wayanad')!.pincode, '673121');
+    expect(Place.decode('682011')!.district, null);
+    expect(Place.decode('012345'), null);
+    expect(Place.decode(null), null);
+  });
+
+  test('a suggestion saved by the first version still opens', () {
+    final old = jsonDecode(Example.answer(ml: true).encode()) as Map
+      ..remove('kind')
+      ..remove('state');
+    expect(Suggestion.decode(jsonEncode(old))!.kind, Kind.civil);
+  });
+
+  test('a case number can be copied with spaces and hyphens', () {
+    expect(cleanCnr('klek-0100 1234/2026'), 'KLEK010012342026');
+  });
+
+  test('a court case and a visit survive being saved', () {
+    final court = CourtCase(
+      cnr: 'KLEK010012342026',
+      court: 'Munsiff Court',
+      stage: CourtStage.hearing,
+      next: DateTime(2027, 1, 21),
+      orders: [DateTime(2026, 12, 7)],
+    );
+    final json = jsonEncode(court.toJson());
+    expect(jsonEncode(CourtCase.fromJson(jsonDecode(json))!.toJson()), json);
+    expect(CourtCase.fromJson(null), null);
+    final visit = Visit(lawyer: 'A', city: 'B', when: DateTime(2027, 1, 2, 11));
+    expect(
+      Visit.fromJson(jsonDecode(jsonEncode(visit.toJson())))!.when,
+      visit.when,
+    );
+    expect(Visit.fromJson({'lawyer': 'A', 'when': 'soon'}), null);
+  });
+
+  test('a booking is sent in the forms Lejit reads', () {
+    Map<String, String> fields(int hour, int minute) => visitFields(
+      VisitRequest(
+        lawyer: const Lawyer(id: 'page', account: 'account', name: 'A'),
+        when: DateTime(2027, 1, 2, hour, minute),
+        note: 'My deposit.',
+        age: 34,
+        gender: Gender.woman,
+        by: const Person(mobile: '9876543210', first: 'Anil', last: 'Kumar'),
+      ),
+    );
+    final f = fields(15, 0);
+    expect(f['lawyerId'], 'account');
+    expect(f['selectedDate'], '2027-01-02');
+    expect(f['selectedTime'], '03:00 PM');
+    expect(fields(11, 30)['selectedTime'], '11:30 AM');
+    expect(fields(12, 0)['selectedTime'], '12:00 PM');
+    expect(f['mobile'], '+919876543210');
+    expect(f['gender'], 'Female');
   });
 }

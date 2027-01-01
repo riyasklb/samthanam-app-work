@@ -1,33 +1,33 @@
 package com.lejit.nervazhi
 
 import android.os.Build
+import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
 
+/**
+ * Keeps the dispute out of the list of recent apps. People can still take
+ * their own screenshots.
+ */
 class MainActivity : FlutterActivity() {
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "samadhanam/privacy")
-            .setMethodCallHandler { call, result ->
-                if (call.method == "hideInSwitcher") {
-                    hideInSwitcher(call.arguments as? Boolean ?: true)
-                    result.success(null)
-                } else {
-                    result.notImplemented()
-                }
-            }
+    private val canHideInRecents = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
     }
 
-    /** Android takes the picture for the app switcher before Flutter can cover the screen. */
-    private fun hideInSwitcher(hide: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            setRecentsScreenshotEnabled(!hide)
-        } else if (hide) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
+    // Before Android 13 the only way is to block all pictures of the window,
+    // so it is done just while the person is leaving.
+    override fun onPause() {
+        if (!canHideInRecents) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!canHideInRecents) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 }

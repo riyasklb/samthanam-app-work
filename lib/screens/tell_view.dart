@@ -18,7 +18,7 @@ class TellView extends StatefulWidget {
     required this.notice,
     required this.waterHeight,
     required this.onLanguage,
-    required this.onLast,
+    required this.onMine,
     required this.onSpeak,
     required this.onExample,
     required this.onKind,
@@ -33,7 +33,7 @@ class TellView extends StatefulWidget {
   final String? notice;
   final double waterHeight;
   final ValueChanged<bool> onLanguage;
-  final VoidCallback? onLast;
+  final VoidCallback? onMine;
   final VoidCallback onSpeak, onExample, onSuggest;
   final ValueChanged<Kind> onKind;
   final ValueChanged<String> onPlace;
@@ -105,7 +105,7 @@ class _TellViewState extends State<TellView> {
 
   @override
   Widget build(BuildContext context) {
-    final w = widget.words, notice = widget.notice, onLast = widget.onLast;
+    final w = widget.words, notice = widget.notice, onMine = widget.onMine;
     final text = Theme.of(context).textTheme;
     final careful = notice != null || widget.kind == Kind.police;
     return WaterSheet(
@@ -129,16 +129,16 @@ class _TellViewState extends State<TellView> {
               ),
             ),
           ),
-          if (onLast != null)
+          if (onMine != null)
             IconButton(
-              tooltip: w.last,
-              onPressed: onLast,
+              tooltip: w.mine,
+              onPressed: onMine,
               style: IconButton.styleFrom(
                 minimumSize: const Size(48, 48),
                 foregroundColor: Tones.onWater,
                 backgroundColor: const Color(0x99103F32),
               ),
-              icon: const Icon(Icons.history_rounded),
+              icon: const Icon(Icons.person_rounded),
             ),
           const SizedBox(width: 8),
           _Language(malayalam: w.ml, onChanged: widget.onLanguage),

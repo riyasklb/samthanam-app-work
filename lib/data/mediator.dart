@@ -44,6 +44,8 @@ class Suggestion {
     this.money,
     this.isExample = false,
     this.malayalam = true,
+    this.kind = Kind.civil,
+    this.state = 'Kerala',
   });
 
   final List<String> steps;
@@ -59,6 +61,26 @@ class Suggestion {
   /// The language that was asked for.
   final bool malayalam;
 
+  /// What it was about, to find the right kind of lawyer later.
+  final Kind kind;
+  final String state;
+
+  /// Tells one suggestion from another, for what is made from it later.
+  String get id => '${steps.join().length} ${steps.first}';
+
+  Suggestion about(Dispute dispute) => Suggestion(
+    steps: steps,
+    summary: summary,
+    needs: needs,
+    care: care,
+    cases: cases,
+    money: money,
+    isExample: isExample,
+    malayalam: malayalam,
+    kind: dispute.kind,
+    state: dispute.state,
+  );
+
   /// Malayalam was asked for and the AI answered in another language.
   bool get inWrongLanguage =>
       malayalam && !RegExp('[\u0D00-\u0D7F]').hasMatch(steps.join());
@@ -73,6 +95,8 @@ class Suggestion {
     'open': money?.open,
     'example': isExample,
     'ml': malayalam,
+    'kind': kind.name,
+    'state': state,
   });
 
   /// Null when nothing was saved, or it can't be read.
@@ -90,6 +114,9 @@ class Suggestion {
         money: sure == null || open == null ? null : (sure: sure, open: open),
         isExample: m['example'] as bool,
         malayalam: m['ml'] as bool,
+        // Not there in suggestions saved by the first version.
+        kind: Kind.values.asNameMap()[m['kind']] ?? Kind.civil,
+        state: m['state'] as String? ?? 'Kerala',
       );
     } catch (_) {
       return null;

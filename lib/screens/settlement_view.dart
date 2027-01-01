@@ -1,12 +1,21 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../data/mediator.dart';
 import '../data/word_file.dart';
 import '../theme.dart';
+import '../widgets/fold.dart';
+import '../widgets/legal_aid.dart';
+import '../widgets/send_bar.dart';
 import '../widgets/sheet.dart';
+import '../widgets/step_row.dart';
 import '../widgets/stillness.dart';
+import '../widgets/way_row.dart';
 import '../words.dart';
+
+/// Where to go when the other person says no.
+enum Way { lawyer, notice, law, court }
 
 /// 3. The settlement. The answer first, the reasons one tap away.
 class SettlementView extends StatefulWidget {
@@ -17,6 +26,10 @@ class SettlementView extends StatefulWidget {
     required this.waterHeight,
     required this.onBack,
     required this.onDelete,
+    required this.ways,
+    required this.onWay,
+    this.startAt = 0,
+    this.canChange = true,
   });
 
   final Words words;
@@ -24,14 +37,20 @@ class SettlementView extends StatefulWidget {
   final double waterHeight;
   final VoidCallback onBack, onDelete;
 
+  /// Given how far the page was scrolled, to come back to the same spot.
+  final void Function(Way way, double scrolled) onWay;
+  final List<Way> ways;
+  final double startAt;
+
+  /// False when it was opened from "my things": then back leads there.
+  final bool canChange;
+
   @override
   State<SettlementView> createState() => _SettlementViewState();
 }
 
 class _SettlementViewState extends State<SettlementView> {
-  final _scroll = ScrollController();
-  final _sendKey = GlobalKey();
-  String? _open;
+  late final _scroll = ScrollController(initialScrollOffset: widget.startAt);
 
   Suggestion get _s => widget.suggestion;
   Words get _words => widget.words;
@@ -45,70 +64,43 @@ class _SettlementViewState extends State<SettlementView> {
   /// What leaves the phone follows the language the suggestion is in.
   Words get _outgoing => Words(ml: _s.malayalam && !_s.inWrongLanguage);
 
-  Future<void> _share(ShareParams Function(Rect? from) params) async {
-    final box = _sendKey.currentContext?.findRenderObject() as RenderBox?;
-    // iPads need to know where the share sheet comes from.
-    final from = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
-    try {
-      await SharePlus.instance.share(params(from));
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(_words.couldNotShare)));
-    }
+  String _text() {
+    final w = _outgoing;
+    return [
+      if (_s.isExample) w.exampleNote else w.sendIntro,
+      '',
+      for (final (i, step) in _s.steps.indexed) '${i + 1}. $step',
+      '',
+      w.byAi,
+    ].join('\n');
   }
 
-  void _send() {
+  ({String name, Uint8List bytes}) _file() {
     final w = _outgoing;
-    _share(
-      (from) => ShareParams(
-        sharePositionOrigin: from,
-        text: [
-          if (_s.isExample) w.exampleNote else w.sendIntro,
-          '',
-          for (final (i, step) in _s.steps.indexed) '${i + 1}. $step',
-          '',
-          w.byAi,
-        ].join('\n'),
-      ),
-    );
-  }
-
-  void _word() {
-    final w = _outgoing;
-    final name = '${w.fileName}.docx';
     List<String> lines(String text) =>
         text.isEmpty ? const [] : text.split('\n');
-    final bytes = wordFile(
-      title: w.settle,
-      note: _s.isExample ? '${w.exampleNote} ${w.byAi}' : w.byAi,
-      sections: [
-        (title: w.settle, lines: _s.steps, numbered: true),
-        (title: w.understood, lines: lines(_s.summary), numbered: false),
-        (
-          title: w.why,
-          lines: [
-            ...lines(_s.needs),
-            if (_s.cases.isNotEmpty) ...[w.cases, ..._s.cases],
-          ],
-          numbered: false,
-        ),
-        (title: w.care, lines: [...lines(_s.care), w.lawyer], numbered: false),
-      ].where((s) => s.lines.isNotEmpty).toList(),
-    );
-    _share(
-      (from) => ShareParams(
-        sharePositionOrigin: from,
-        files: [
-          XFile.fromData(
-            bytes,
-            name: name,
-            mimeType:
-                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    return (
+      name: '${w.fileName}.docx',
+      bytes: wordFile(
+        title: w.settle,
+        note: _s.isExample ? '${w.exampleNote} ${w.byAi}' : w.byAi,
+        sections: [
+          (title: w.settle, lines: _s.steps, numbered: true),
+          (title: w.understood, lines: lines(_s.summary), numbered: false),
+          (
+            title: w.why,
+            lines: [
+              ...lines(_s.needs),
+              if (_s.cases.isNotEmpty) ...[w.cases, ..._s.cases],
+            ],
+            numbered: false,
           ),
-        ],
-        fileNameOverrides: [name],
+          (
+            title: w.care,
+            lines: [...lines(_s.care), w.lawyer],
+            numbered: false,
+          ),
+        ].where((s) => s.lines.isNotEmpty).toList(),
       ),
     );
   }
@@ -152,10 +144,11 @@ class _SettlementViewState extends State<SettlementView> {
       controller: _scroll,
       waterHeight: widget.waterHeight,
       colour: Tones.surface,
+      keepTopBar: true,
       topBar: Align(
         alignment: Alignment.centerLeft,
         child: WaterButton(
-          label: w.change,
+          label: widget.canChange ? w.change : w.back,
           icon: Icons.chevron_left_rounded,
           onPressed: widget.onBack,
         ),
@@ -181,23 +174,27 @@ class _SettlementViewState extends State<SettlementView> {
               const SizedBox(height: 26),
             ],
             for (final (i, step) in s.steps.indexed)
-              _Step(number: i + 1, step: step, last: i == s.steps.length - 1),
+              StepRow(number: i + 1, step: step, last: i == s.steps.length - 1),
             const SizedBox(height: 10),
+            _IfNot(
+              words: w,
+              ways: widget.ways,
+              onWay: (way) => widget.onWay(way, _scroll.offset),
+            ),
+            const SizedBox(height: 22),
             if (s.summary.isNotEmpty)
-              _fold('understood', w.understood, s.summary),
+              Fold(title: w.understood, body: s.summary),
             if (s.needs.isNotEmpty || s.cases.isNotEmpty)
-              _fold(
-                'why',
-                w.why,
-                [
+              Fold(
+                title: w.why,
+                body: [
                   if (s.needs.isNotEmpty) s.needs,
                   if (s.cases.isNotEmpty) ...[w.cases, ...s.cases],
                 ].join('\n'),
               ),
-            _fold(
-              'care',
-              w.care,
-              [if (s.care.isNotEmpty) s.care, w.lawyer].join('\n'),
+            Fold(
+              title: w.care,
+              body: [if (s.care.isNotEmpty) s.care, w.lawyer].join('\n'),
             ),
             if (!s.isExample) ...[
               const Divider(height: 1, color: Tones.line),
@@ -217,201 +214,73 @@ class _SettlementViewState extends State<SettlementView> {
           ],
         ),
       ),
-      bottom: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Tones.line)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
-          child: Column(
-            children: [
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: FilledButton(
-                        key: _sendKey,
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          textStyle: text.titleMedium,
-                        ),
-                        onPressed: _send,
-                        child: Text(w.send, textAlign: TextAlign.center),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Semantics(
-                      button: true,
-                      label: w.word,
-                      excludeSemantics: true,
-                      onTap: _word,
-                      child: Material(
-                        color: Tones.sharedTint,
-                        borderRadius: BorderRadius.circular(22),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: _word,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 78),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.file_download_outlined,
-                                  color: Tones.deep,
-                                ),
-                                Text(
-                                  'Word',
-                                  style: text.titleMedium!.copyWith(
-                                    fontSize: 16,
-                                    height: 1.2,
-                                    color: Tones.deep,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                w.byAi,
-                textAlign: TextAlign.center,
-                style: text.bodySmall!.copyWith(color: Tones.inkQuiet),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _fold(String id, String title, String body) {
-    final open = _open == id;
-    final text = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(height: 1, color: Tones.line),
-        Semantics(
-          button: true,
-          expanded: open,
-          child: InkWell(
-            onTap: () => setState(() => _open = open ? null : id),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 54),
-              child: Row(
-                children: [
-                  Expanded(child: Text(title, style: text.titleMedium)),
-                  AnimatedRotation(
-                    turns: open ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 180),
-                    child: const Icon(
-                      Icons.expand_more_rounded,
-                      color: Tones.ink,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (open)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final line in body.split('\n'))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      line,
-                      style: text.bodyMedium!.copyWith(
-                        height: 1.5,
-                        color: Tones.inkSoft,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-      ],
+      bottom: SendBar(words: w, text: _text, file: _file, note: w.byAi),
     );
   }
 }
 
-/// A numbered step, joined to the next one: this is a path to follow.
-class _Step extends StatelessWidget {
-  const _Step({required this.number, required this.step, required this.last});
+/// What to do if the other person says no. Quiet, but easy to find: it comes
+/// right after the steps.
+class _IfNot extends StatelessWidget {
+  const _IfNot({required this.words, required this.ways, required this.onWay});
 
-  final int number;
-  final String step;
-  final bool last;
+  final Words words;
+  final List<Way> ways;
+  final ValueChanged<Way> onWay;
 
   @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Column(
-          children: [
-            Container(
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: Tones.deep,
-                shape: BoxShape.circle,
-              ),
-              width: 34,
-              height: 34,
-              child: Text(
-                '$number',
-                textScaler: TextScaler.noScaling,
-                style: const TextStyle(
-                  fontFamily: 'Anek Latin',
-                  fontSize: 18,
-                  height: 1,
-                  fontWeight: FontWeight.w600,
-                  color: Tones.surface,
-                ),
-              ),
-            ),
-            if (!last)
-              Expanded(
-                child: Container(
-                  width: 3,
-                  margin: const EdgeInsets.symmetric(vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFBFE3D3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-          ],
+  Widget build(BuildContext context) {
+    final w = words;
+    WayRow row(Way way) {
+      final (icon, title, more) = switch (way) {
+        Way.lawyer => (
+          Icons.person_search_rounded,
+          w.seeLawyer,
+          w.seeLawyerMore,
         ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(top: 4, bottom: last ? 8 : 20),
-            child: Text(
-              step,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyLarge!.copyWith(fontSize: 19, height: 1.45),
+        Way.notice => (Icons.edit_document, w.writeNotice, w.writeNoticeMore),
+        Way.law => (Icons.menu_book_rounded, w.whatLaw, w.whatLawMore),
+        Way.court => (Icons.event_available_rounded, w.myCase, w.myCaseMore),
+      };
+      return WayRow(
+        icon: icon,
+        title: title,
+        more: more,
+        onTap: () => onWay(way),
+      );
+    }
+
+    const line = Divider(height: 1, indent: 78, color: Color(0xFFCBE3D8));
+    return Material(
+      color: const Color(0xFFEBF6F1),
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Semantics(
+              header: true,
+              child: Text(
+                w.ifNot,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium!.copyWith(fontSize: 21),
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+          for (final way in ways) ...[row(way), line],
+          WayRow(
+            icon: Icons.call_rounded,
+            title: w.freeAid,
+            more: w.freeAidMore,
+            onTap: () => ringLegalAid(context, w),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// What could come back: the sure part, and the part still open.

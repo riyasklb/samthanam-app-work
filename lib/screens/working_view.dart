@@ -5,12 +5,15 @@ import '../theme.dart';
 import '../widgets/sheet.dart';
 import '../words.dart';
 
-/// 2. The AI works on it. The two sides move closer at each stage, and it
+/// 2. The AI works on it, or on a notice, or on what the law says. The two sides move closer at each stage, and it
 /// moves on by itself.
 class WorkingView extends StatelessWidget {
   const WorkingView({
     super.key,
     required this.words,
+    required this.title,
+    required this.foundTitle,
+    required this.lines,
     required this.step,
     required this.found,
     required this.trouble,
@@ -22,6 +25,8 @@ class WorkingView extends StatelessWidget {
   static const wordsHeight = 372.0;
 
   final Words words;
+  final String title, foundTitle;
+  final List<String> lines;
 
   /// The stage under way: 0, 1 or 2. Past 2, all are done.
   final int step;
@@ -65,8 +70,8 @@ class WorkingView extends StatelessWidget {
                                 trouble != null
                                     ? w.troubleTitle
                                     : found
-                                    ? w.found
-                                    : w.finding,
+                                    ? foundTitle
+                                    : title,
                                 style: text.headlineMedium!.copyWith(
                                   color: Tones.onWater,
                                 ),
@@ -81,7 +86,7 @@ class WorkingView extends StatelessWidget {
                                 ),
                               )
                             else
-                              for (final (i, line) in w.work.indexed)
+                              for (final (i, line) in lines.indexed)
                                 _StageLine(
                                   line,
                                   done: i < step,

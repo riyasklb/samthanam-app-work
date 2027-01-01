@@ -26,9 +26,11 @@ Uint8List wordFile({
 
   final body = StringBuffer()
     ..write(line(title, half: 36, bold: true))
-    ..write(line(note, half: 22, after: 240));
+    ..write(note.isEmpty ? '' : line(note, half: 22, after: 240));
   for (final s in sections) {
-    body.write(line(s.title, half: 28, bold: true));
+    if (s.title.isNotEmpty) {
+      body.write(line(s.title, half: 28, bold: true));
+    }
     for (final (i, text) in s.lines.indexed) {
       body.write(line(s.numbered ? '${i + 1}. $text' : text));
     }

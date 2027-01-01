@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app_model.dart';
 import 'screens/home_screen.dart';
 import 'theme.dart';
+import 'widgets/privacy_cover.dart';
 
 class NervazhiApp extends StatelessWidget {
   const NervazhiApp({super.key, required this.model});
@@ -20,6 +21,8 @@ class NervazhiApp extends StatelessWidget {
       supportedLocales: const [Locale('ml', 'IN'), Locale('en', 'IN')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: appTheme(malayalam: model.words.ml),
+      builder: (context, child) =>
+          PrivacyCover(name: model.words.appName, child: child!),
       home: HomeScreen(model: model),
     ),
   );
